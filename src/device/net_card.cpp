@@ -129,6 +129,18 @@ void sdBegin() {
     sdInfo = "No card found. On this panel it needs to be FAT32.";
     return;
   }
+#elif MESHTOP_WAVESHARE7
+  // Waveshare ESP32-S3-Touch-LCD-7 microSD: SCK 12, MISO 13, MOSI 11. Its chip select is on the IO expander,
+  // held low by board_waveshare7.cpp. The SD library wants a pin of its own to toggle: GPIO 6 (the sensor
+  // connector), which nothing here uses.
+  if (!sdSpi.begin(12, 13, 11, -1)) return;
+  if (!SDFS.begin(6, sdSpi, 20000000, "/sd", 8)) {  // up to 8 open files: packs stay open
+    sdSpi.end();
+    Serial.println("[sd] no card, or it isn't FAT32 / exFAT");
+    std::lock_guard<std::mutex> g(sdInfoMtx);
+    sdInfo = "No card found. It needs to be FAT32 or exFAT.";
+    return;
+  }
 #else
   // CrowPanel Advance 7" microSD: SCK 5, MISO 4, MOSI 6, CS 0 (Elecrow lesson 4). On V1.3 and later the
   // card only works with the switches on the back set to TF card (S1 = 1, S0 = 1).

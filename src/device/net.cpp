@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
-#if __has_include(<mdns.h>)
+#if __has_include(<ESPmDNS.h>)  // absent where platformio.ini ignores the library
 #include <ESPmDNS.h>
 #define ST_HAS_MDNS 1
 #endif

@@ -13,6 +13,8 @@ const char *boardName();  // linux/board_name.cpp: the computer's own name for i
 // cost it 632 bytes (3.1.51).
 #if defined(MESHTOP_W) && MESHTOP_W > 800
 #define MESHTOP_BOARD_NAME "CrowPanel Advanced ESP32-P4"
+#elif MESHTOP_WAVESHARE7
+#define MESHTOP_BOARD_NAME "Waveshare 7\""
 #else
 #define MESHTOP_BOARD_NAME "CrowPanel 7\""
 #endif

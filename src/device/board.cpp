@@ -1,7 +1,7 @@
 // Elecrow CrowPanel Advance 7" (ESP32-S3, 800x480, hardware V1.3 / V1.4 / V1.5)
 // Display, touch, backlight and buzzer. The init sequence follows Elecrow's own V1.3+ example.
 #include <sdkconfig.h>
-#if !CONFIG_IDF_TARGET_ESP32P4  // the ESP32-P4 panels: board_p4.cpp
+#if !CONFIG_IDF_TARGET_ESP32P4 && !MESHTOP_WAVESHARE7  // other boards: board_p4.cpp, board_waveshare7.cpp
 #include "board.h"
 
 #include <Arduino.h>
@@ -209,4 +209,4 @@ bool touchHeld() {
 
 }  // namespace board
 
-#endif  // !CONFIG_IDF_TARGET_ESP32P4
+#endif  // !CONFIG_IDF_TARGET_ESP32P4 && !MESHTOP_WAVESHARE7
