@@ -91,6 +91,7 @@ struct Req {
   uint32_t gen = 0;
   uint32_t dataGen = 0;  // RQ_CONFIG: the number these settings were given (see wantDataGen)
   std::string style;
+  bool sdFallback = false;  // online first (Map source): if the download fails, try the card
   bool sdTried = false;  // the card worker already looked for this tile: download it, don't look again
   bool upgrade = false;  // the map shows a stand-in for this tile: fetch CARTO's own, and say nothing if that fails (core/tilemem.h)
   store::DeviceCfg cfg;

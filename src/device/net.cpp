@@ -341,6 +341,12 @@ static int getJson(const std::string &url, JsonDocument &doc, const JsonDocument
         Serial.printf("[http] starts: %s\n", head);
       }
       code = sink.noMem ? -30 : sink.overflow ? -3 : -2;  // -30: not enough memory for this reply
+      // -40: a web page instead of data. Most often a bot check (Anubis and the like) in front of the server, which
+      // wants a browser to run its script first (issue #33). Not tried again: it answers the same every time.
+      size_t i = 0;
+      const char *b = (const char *)sink.buf.data();
+      while (i < sink.buf.size() && i < 16 && isspace((unsigned char)b[i])) i++;
+      if (!sink.noMem && i < sink.buf.size() && b[i] == '<') code = -40;
     }
   }
   http.end();
@@ -353,6 +359,9 @@ static int getJson(const std::string &url, JsonDocument &doc, const JsonDocument
   }
   return code;
 }
+
+// What the status line says when the server sent a web page instead of data (code -40)
+static const char *BOT_CHECK = "The server sent a web page, not data: it may be asking for a browser check (bot protection). Ask its owners to let /api through.";
 
 // Connection problems (a TLS handshake that didn't finish, a dropped or stalled socket, a busy server)
 // are usually momentary: try twice more, a little later, before reporting a failure.
@@ -534,7 +543,8 @@ static bool loadDirectory() {
       std::string why = code == 404 ? "CoreScope says not found - check the server address"
                         : (code == 502 || code == 503 || code == 504) ? "CoreScope server not answering (" + std::to_string(code) + ")"
                         : code > 0 ? "CoreScope server error " + std::to_string(code)
-                        : code == -2 ? "CoreScope's reply couldn't be read" : code == -3 ? "CoreScope's reply was too big" : code == -30 ? "not enough memory for CoreScope's reply" : "can't reach CoreScope";
+                        : code == -2 ? "CoreScope's reply couldn't be read" : code == -3 ? "CoreScope's reply was too big" : code == -30 ? "not enough memory for CoreScope's reply"
+                        : code == -40 ? BOT_CHECK : "can't reach CoreScope";
       if (code < 0 && tlsErr[0]) why += std::string(" - ") + tlsErr;
       dirStatus(st::CONN_ERR, why);
       return false;
@@ -585,7 +595,7 @@ static bool loadDirectory() {
     int got = 0;
     if (code != 200) {
       if (total == 0) {
-        dirStatus(st::CONN_ERR, "Node list failed (HTTP " + std::to_string(code) + ")");
+        dirStatus(st::CONN_ERR, code == -40 ? std::string(BOT_CHECK) : "Node list failed (HTTP " + std::to_string(code) + ")");
         return false;
       }
       whole = false;
@@ -1350,6 +1360,7 @@ static void task(void *) {
   for (;;) {
     hasCarto = !cfg.cartoKey.empty();
   cartoDay = cfg.cartoDay;
+  mapSrc = cfg.mapSrc;
 #if CONFIG_IDF_TARGET_ESP32P4
     {
       static uint32_t lastChip = 0;
@@ -1641,6 +1652,7 @@ void start(const store::DeviceCfg &c) {
   wifiTxWanted = wifiTxQuarter(cfg.s.wifiTx);
   hasCarto = !cfg.cartoKey.empty();
   cartoDay = cfg.cartoDay;
+  mapSrc = cfg.mapSrc;
   ensureQueues();
   // Core 1, same priority as the UI. The display's refill interrupt lives on core 1 and pre-empts
   // anything there; JSON parsing and PNG decoding on core 0 used to compete with it for PSRAM and

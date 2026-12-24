@@ -200,10 +200,10 @@ under STATUS > Dimming.
 Some V1.5 boards do this: after a few minutes at full brightness part of the screen shakes, and it stops the moment
 the screen dims. Elecrow's own demo doesn't do it. It looks like the board's power supply: full backlight plus the
 short bursts of power Wi-Fi draws (issue #23). What has worked for owners:
+- **Wi-Fi transmit power at 15 dBm** (settings page, from 3.1.52). Two owners run at full brightness with it and
+  no jitter; at full Wi-Fi power it came back after about 20 minutes. Lower power reaches a little less far.
 - **Brightness at 90% or lower** (settings page, "Brightness (%)"). One owner needed 40%.
 - **A battery on the port at the back.** One owner found this cured it completely.
-- From 3.1.52, **lower Wi-Fi transmit power** on the settings page. Try 15 dBm first. This one is new and not yet
-  confirmed to help, so please say in issue #23 whether it does.
 
 ### Will the picture burn in?
 The panel is an LCD, which does not burn in the way an OLED screen does.

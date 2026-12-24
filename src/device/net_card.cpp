@@ -577,6 +577,7 @@ std::atomic<bool> cartoDay{false};
 // Does this map style come from CARTO when a key is set? The night map always, the day map if asked for.
 static bool cartoStyle(const std::string &style) { return style == "dark" || (style == "light" && cartoDay); }
 static const char *cartoDir(const std::string &style) { return style == "dark" ? "carto" : "cartolight"; }
+std::atomic<int> mapSrc{0};  // the Map source setting, see store::DeviceCfg::mapSrc
 std::atomic<bool> hasCarto{false};  // a CARTO key is set (cfg belongs to the network task)
 
 // A tile from the card for this request. With a CARTO key and the night map: CARTO's own tile, if the panel
@@ -668,6 +669,31 @@ static bool finishTile(const Req &r, std::vector<uint8_t> &png, bool fromSd, con
   return true;
 }
 
+// Online first, but the internet is down: every download waits about 5 s for its connection to fail. After
+// three failures in a row, look on the card first for three minutes, then try online again. A download that works
+// ends the pause at once. Only the network task uses these.
+static int netFails = 0;
+static uint32_t netPausedAt = 0;  // 0 = not paused
+static const uint32_t NET_PAUSE_MS = 180000;
+static bool netPaused() {
+  if (netPausedAt && millis() - netPausedAt >= NET_PAUSE_MS) {
+    netPausedAt = 0;
+    netFails = 2;  // one more failure is enough to pause again
+    Serial.println("[tile] online first: trying online again");
+  }
+  return netPausedAt != 0;
+}
+static void netResult(bool ok) {
+  if (ok) {
+    if (netPausedAt) Serial.println("[tile] online first: downloads work again");
+    netFails = 0;
+    netPausedAt = 0;
+  } else if (!netPausedAt && ++netFails >= 3) {
+    netPausedAt = st::stamp(millis());
+    Serial.println("[tile] online first: three downloads failed in a row, using the card for 3 minutes");
+  }
+}
+
 // The network task's part: download what the card didn't have.
 void doTile(const Req &r, bool online) {
   if (r.gen != tileGen) return;  // the view moved on
@@ -680,11 +706,13 @@ void doTile(const Req &r, bool online) {
     finishTile(r, none, true, "nowhere (memory low, later)", false, -1, false);
     return;
   }
+  if (mapSrc == 2) online = false;  // Map source "SD card only": never download
   bool carto = cartoStyle(r.style) && !cfg.cartoKey.empty();
   std::vector<uint8_t> png;
   const char *from = online ? "net" : "nowhere (offline)";
   bool invert = r.style == "dark" && !carto;
   bool fromSd = !r.sdTried && cardTile(r, png, from, invert);  // normally the card worker has looked already
+  if (!fromSd && r.sdFallback && sdOk && netPaused()) fromSd = cardTile(r, png, from, invert);  // online first, but offline for now
   int expectLen = -1;  // Content-Length of a download, to tell a cut-off download from a bad picture
   // Not enough internal RAM for another secure connection: skip this tile for now rather than starve Wi-Fi and
   // Bluetooth. The map asks for it again later. If that goes on for minutes, close the idle CoreScope connection
@@ -751,6 +779,11 @@ void doTile(const Req &r, bool online) {
       }
       http.end();
     }
+    if (mapSrc == 1) netResult(!png.empty() && (expectLen <= 0 || (int)png.size() >= expectLen));
+  }
+  if (!fromSd && r.sdFallback && sdOk && (png.empty() || (expectLen > 0 && (int)png.size() < expectLen))) {  // online first and the download failed: the card is the backup
+    png.clear();
+    fromSd = cardTile(r, png, from, invert);
   }
   st::TileAsk ask = {cartoStyle(r.style), carto, r.upgrade};
   // CARTO's tile for a square that shows a stand-in couldn't be had (offline, short of memory, a wrong key, a
@@ -805,6 +838,10 @@ void cardTask(void *) {
       png.clear();
       if (!r->upgrade) finishTile(*r, png, true, "nowhere (memory low, later)", invert, -1, false);
       delete r;
+    } else if (mapSrc == 1 && WiFi.status() == WL_CONNECTED) {  // online first: download, the card stays the backup
+      r->sdTried = true;
+      r->sdFallback = true;
+      request(r);  // -> the network task; it falls back to the card if the download fails
     } else if (sdOk && cardTile(*r, png, from, invert)) {
       char heal[64] = "";
       if (!strcmp(from, "maps/osm")) snprintf(heal, sizeof heal, "/maps/osm/%d/%d/%d.png", r->z, r->x, r->y);

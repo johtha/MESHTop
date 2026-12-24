@@ -21,6 +21,10 @@
 #include "core/emoji_ranges.h"
 #include "emoji_data.h"
 
+extern "C" {
+extern const lv_font_t font_latin_12, font_latin_14, font_latin_16, font_latin_18, font_latin_20, font_latin_24, font_latin_28;
+}
+
 namespace {
 
 // One stored picture, EMOJI_PX high at most.
@@ -247,6 +251,20 @@ lv_font_t withEmoji(const lv_font_t &text, const lv_font_t *emoji) {
   return f;
 }
 
+// The letters with accents (Latin-1: Ä Ö Ü ß, é è à ç, ñ, å ø æ ...) are not in LVGL's built-in fonts:
+// font_latin_NN.c holds just those (U+00C0-U+00FF), made with lv_font_conv from the same Montserrat (the command is
+// at the top of each file). They sit between the text font and the emoji: text -> accented letters -> emoji.
+lv_font_t withLatin(const lv_font_t &text, const lv_font_t &latin, const lv_font_t *emoji) {
+  static lv_font_t keep[7];  // each of these fonts needs its own copy to point at its emoji
+  static int used = 0;
+  lv_font_t *g = &keep[used++ % 7];
+  *g = latin;
+  g->fallback = emoji;
+  lv_font_t f = text;
+  f.fallback = g;
+  return f;
+}
+
 // 15-pixel pictures fit the lines of 12 and 14 pixel text; 18-pixel pictures fit 16 pixel text exactly and
 // sit at about capital-letter height in the larger sizes.
 const lv_font_t emojiSmall = emojiFont(&faceSmall);
@@ -256,13 +274,13 @@ const lv_font_t emojiLarge = emojiFont(&faceLarge);
 
 namespace ui {
 
-const lv_font_t font12 = withEmoji(lv_font_montserrat_12, &emojiSmall);
-const lv_font_t font14 = withEmoji(lv_font_montserrat_14, &emojiSmall);
-const lv_font_t font16 = withEmoji(lv_font_montserrat_16, &emojiLarge);
-const lv_font_t font18 = withEmoji(lv_font_montserrat_18, &emojiLarge);
-const lv_font_t font20 = withEmoji(lv_font_montserrat_20, &emojiLarge);
-const lv_font_t font24 = withEmoji(lv_font_montserrat_24, &emojiLarge);
-const lv_font_t font28 = withEmoji(lv_font_montserrat_28, &emojiLarge);
+const lv_font_t font12 = withLatin(lv_font_montserrat_12, font_latin_12, &emojiSmall);
+const lv_font_t font14 = withLatin(lv_font_montserrat_14, font_latin_14, &emojiSmall);
+const lv_font_t font16 = withLatin(lv_font_montserrat_16, font_latin_16, &emojiLarge);
+const lv_font_t font18 = withLatin(lv_font_montserrat_18, font_latin_18, &emojiLarge);
+const lv_font_t font20 = withLatin(lv_font_montserrat_20, font_latin_20, &emojiLarge);
+const lv_font_t font24 = withLatin(lv_font_montserrat_24, font_latin_24, &emojiLarge);
+const lv_font_t font28 = withLatin(lv_font_montserrat_28, font_latin_28, &emojiLarge);
 
 bool emojiInfo(uint32_t cp, int textPx, int *w, int *h, bool *colour) {
   Glyph g;

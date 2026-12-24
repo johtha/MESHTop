@@ -2,6 +2,57 @@
 
 Updates keep your settings: flash the UPDATE file at 0x10000 without erasing. A new panel needs the FULL file at 0x0.
 
+## 3.1.54 for the CrowPanel 7" (ESP32-S3) and 4.0.5 for the ESP32-P4 panels (test builds)
+3.1.53 / 4.0.4 were test builds that weren't published; everything in them is here, and the two items on quick
+messages and the watched repeater are new.
+- **Touch: quick taps and fast typing are no longer lost** (S3, issue #32, iTracMan). Touch was read only between
+  passes of the screen loop, and a pass that draws the map or handles a burst of the live feed can outlast a
+  quick tap: the tap came and went unseen, or two key presses read as one finger sliding. A task of its own now
+  reads the touch controller every 10 ms and keeps each press and release in order, and LVGL is handed them one
+  by one. The coprocessor (backlight, buzzer) shares the I2C bus and now takes turns with it. Not yet tried on a
+  panel; the P4 reads its touch the old way still.
+- **"Share my area" only shares a real area** (issue #31, iTracMan). During the first setup it could send the
+  default area, Chicago, to the radio before the user had set theirs, which put a radio in Wigan on the map in
+  Chicago. Now the button is offered only once the area has been set on the settings page and found, and shows
+  its name. Until then the panel says what to do instead. Settings saved before 3.1.53 count as set when the area
+  isn't the default; with the default, save the settings page once.
+- **A bot check in front of a server is named** (issue #33, iTracMan). The UK Mesh CoreScope sits behind one, and
+  the panel got a web page instead of data and showed 0 nodes. The status line now says the server sent a web
+  page, probably a browser check, and to ask its owners to let /api through. Not tried again in a loop.
+- **Your own quick-message buttons** (issue #36, iTracMan): settings page, YOUR RADIO, "Quick messages", separated
+  by |, for example `Test|73!|Copy that`. Empty keeps MESHtop's own set. Up to 12; the chat screen picks up a
+  change without a restart.
+- **A watched repeater the server doesn't know is searched for once, then every 5 minutes** (issue #37, iTracMan).
+  The search's answer started the next search, about 8 a second without end, and the queue of searches kept the
+  settings page from answering, so the repeater couldn't even be cleared there.
+- FAQ: Wi-Fi power at 15 dBm cures the jitter for two owners (issue #23, thufer2002 and mopwr).
+- **Map source on the settings page** (issue #28, OE9MHV): SD card first (as before), online first with the SD card
+  as backup, or SD card only. Online first: a tile is downloaded even when the card has it, and the card answers when
+  the download fails. When the panel starts, Wi-Fi is not up yet and the first tiles come from the card; a few
+  seconds after Wi-Fi is up they are loaded again, online. After three failed downloads in a row the card is used
+  for 3 minutes before online is tried again, so a dead internet line doesn't cost about 5 s a tile. Kept in the
+  settings as `mapsrc`; without it the panel works as before. Tested on a 9" P4 (4.0.3): switching, online first
+  with Wi-Fi, and the backup with the internet blocked at the router.
+- **Letters with accents, keyboard layouts, more letters on a held key, shift as on a phone** (issue #27, OE9MHV).
+  - Ä Ö Ü ß, é è à ç, ñ, å ø æ and the other Latin-1 letters (U+00C0-U+00FF), and Polish and Hungarian ą ć ę ł ń ś
+    ź ż ő ű, are drawn in every text size instead of being left out: `src/ui/font_latin_NN.c` holds just those,
+    made with lv_font_conv from the same Montserrat as LVGL's fonts (about 57 KB of flash in all), and they sit
+    between the text font and the emoji.
+  - New setting **Keyboard layout**: English (QWERTY, LVGL's own, the default), Deutsch (QWERTZ with Ü Ö Ä),
+    Français (AZERTY), Español (with Ñ), Svenska / Suomi (Å Ö Ä), Norsk / Dansk (Å Ø Æ), Polski (QWERTY),
+    Magyar (QWERTZ). The layouts are a table in
+    `src/core/kblayouts.h`, three letter rows each: a new one is one line. Kept as `kblayout`; without it the
+    keyboard is as before. Used by the message box and Find.
+  - Hold a letter for more: s → ß, e → é è ê ë, a → à á â ä æ å ã, and so on. The Western European accents are
+    behind the keys in every layout (café); the Polish and Hungarian letters only in their own layouts. Slide onto
+    one and let go, or let go and tap it. The language's own letters without a key are marked small on their key and
+    come first: ß on s in German; é à ç ù î ô in French; á é í ó ú in Spanish; ą ć ę ł ń ó ś ż ź in Polish;
+    á é í ö ó ő ü ú ű in Hungarian.
+  - Shift as on a phone: ABC gives one capital, then lower case again; tapped twice quickly, or held, it is caps
+    lock until it is tapped again. Its arrow is drawn as on a phone: an outline for lower case, filled for one
+    capital, filled with a bar under it (and the key lit a little) for caps lock.
+  - Day mode: the keys of both keyboards get a thin edge, so the white keys show on the light keyboard.
+
 ## 3.1.52 for the CrowPanel 7" (ESP32-S3) and 4.0.3 for the ESP32-P4 panels (test builds)
 - **Fixed: the radio stuck on "Syncing" / NO RADIO with a long contact list** (issue #26, found and fixed by
   OE9MHV). A command is given up after 8 s without an answer, and the contact list counted as one command

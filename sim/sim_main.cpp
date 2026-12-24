@@ -17,6 +17,7 @@
 #include "core/companion.h"
 #include "core/chatlog.h"
 #include "core/textfix.h"
+#include "core/kblayouts.h"
 #include "core/sha256.h"
 #include "core/model.h"
 #include <deque>
@@ -460,6 +461,14 @@ static std::vector<uint8_t> rxLogFrame(const uint8_t key[16], uint32_t ts, const
   return f;
 }
 
+// Is there a label on screen whose text contains `part`? (a button's text is its child label)
+static bool onScreen(lv_obj_t *o, const char *part) {
+  if (lv_obj_check_type(o, &lv_label_class) && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) && strstr(lv_label_get_text(o), part)) return true;
+  for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++)
+    if (onScreen(lv_obj_get_child(o, i), part)) return true;
+  return false;
+}
+
 int main(int argc, char **argv) {
   int fails = 0;
   auto check = [&](bool ok, const char *what) { printf("%s %s\n", ok ? "PASS" : "FAIL", what); fails += !ok; };
@@ -727,6 +736,28 @@ int main(int argc, char **argv) {
   radio.addHashtagChannel("#emcomm");
   run(600);
   shot("20-mesh-toast");
+  {  // "Share my area" only once a real area is known (issue #31: the default went to a radio in the UK)
+    bool chosen = model.cfg.areaChosen, known = model.centerKnown;
+    model.cfg.areaChosen = false;
+    ui::showRadioSection("chats");
+    ui::showRadioSection("radio");
+    run(300);
+    bool hidden = !onScreen(lv_screen_active(), "Share my map area") && onScreen(lv_screen_active(), "Set your area on the MESHtop settings page");
+    model.cfg.areaChosen = true;
+    model.centerKnown = false;
+    ui::showRadioSection("chats");
+    ui::showRadioSection("radio");
+    run(300);
+    bool waits = !onScreen(lv_screen_active(), "Share my map area") && onScreen(lv_screen_active(), "hasn't been found yet");
+    model.centerKnown = true;
+    ui::showRadioSection("chats");
+    ui::showRadioSection("radio");
+    run(300);
+    bool shown = onScreen(lv_screen_active(), "Share my map area (");
+    check(hidden && waits && shown, "Share my area: not with the default area, not before it is found, then offered with its name");
+    model.cfg.areaChosen = chosen;
+    model.centerKnown = known;
+  }
   ui::showRadioSection("wizard");
   run(400);
   shot("21-wizard-start");
@@ -1504,6 +1535,69 @@ int main(int argc, char **argv) {
     // text clean-up: emoji kept, their modifiers dropped, other undrawable characters still dropped
     check(st::displayText("On my way \xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD") == "On my way \xF0\x9F\x91\x8D" && st::displayText("\xE4\xB8\xAD ok \xE2\x9D\xA4\xEF\xB8\x8F") == "ok \xE2\x9D\xA4",
           "emoji: kept in message text; skin tones and selectors dropped; characters without a picture still dropped");
+    // letters with accents (issue #27): kept in the text and drawn by every text size; every key of every
+    // keyboard layout, lower and upper case, has its letter in the keyboard's font
+    {
+      const char *de = "Gr\xC3\xBC\xC3\x9F" "e aus \xC3\x96sterreich, \xC3\xA7" "a va, se\xC3\xB1or, sm\xC3\xB8rbr\xC3\xB8" "d";
+      bool drawn = true;
+      const lv_font_t *sizes[] = {&ui::font12, &ui::font14, &ui::font16, &ui::font18, &ui::font20, &ui::font24, &ui::font28};
+      auto has = [](const lv_font_t *f, uint32_t cp) {
+        lv_font_glyph_dsc_t d = {};
+        return lv_font_get_glyph_dsc(f, &d, cp, 0) && d.resolved_font && d.box_w > 0;
+      };
+      for (const lv_font_t *f : sizes)
+        for (uint32_t cp = 0xC0; cp <= 0xFF; cp++)
+          if (cp != 0xD7 && cp != 0xF7 && !has(f, cp)) drawn = false;
+      check(st::displayText(de) == de && drawn, "letters with accents: kept in message text and drawn in every text size");
+      int missing = 0;
+      for (const st::KbLayout &l : st::KB_LAYOUTS)
+        for (const char *row : l.rows)
+          for (const char *p = row; *p;) {
+            uint32_t cp, up;
+            std::string k = st::kbNextKey(p, &cp), u = st::kbUpper(k, cp);
+            const char *q = u.c_str();
+            st::kbNextKey(q, &up);
+            if (!has(&ui::font18, cp) || !has(&ui::font18, up)) missing++;
+          }
+      check(missing == 0 && st::kbLayout("xx").id == std::string("en"), "keyboard layouts: every key's letter is in the font; an unknown layout is English");
+      int ownBad = 0;  // each language's own letter is behind its key, so holding the key offers it
+      for (const st::KbLayout &l : st::KB_LAYOUTS)
+        for (const char *p = l.own; *p;) {
+          char key[2] = {*p++, 0};
+          uint32_t cp;
+          std::string letter = st::kbNextKey(p, &cp);
+          auto own = st::kbOwn(l, key);
+          if (!st::kbMore(key) || !strstr(st::kbMore(key), letter.c_str()) || std::find(own.begin(), own.end(), letter) == own.end()) ownBad++;
+        }
+      const st::KbLayout &german = st::kbLayout("de");
+      int deHints = 0;
+      for (char c = 'a'; c <= 'z'; c++) {
+        char key[2] = {c, 0};
+        if (!st::kbHint(german, key).empty()) deHints++;
+      }
+      check(ownBad == 0 && deHints == 1 && st::kbHint(german, "S") == "\xC3\x9F" && st::kbHint(st::kbLayout("en"), "s").empty(),
+            "keyboard layouts: German marks only \xC3\x9F (on s); each language's own letters are behind their keys");
+      int moreMissing = 0;  // every letter behind a key, lower and upper case, is in the keyboard's font
+      for (const auto &m : st::KB_MORE)
+        for (const char *p = m[1]; *p;) {
+          uint32_t cp, up;
+          std::string k = st::kbNextKey(p, &cp), u = st::kbUpper(k, cp);
+          const char *q = u.c_str();
+          st::kbNextKey(q, &up);
+          if (!has(&ui::font18, cp) || !has(&ui::font18, up) || up == cp || !st::displayText(k + u).size()) moreMissing++;
+        }
+      const auto deS = st::kbMoreList(st::kbLayout("de"), "s"), deZ = st::kbMoreList(st::kbLayout("de"), "z");
+      const auto plS = st::kbMoreList(st::kbLayout("pl"), "s"), huU = st::kbMoreList(st::kbLayout("hu"), "u");
+      check(deS.size() == 1 && deS[0] == "\xC3\x9F" && deZ.empty() && plS.size() == 2 && plS[0] == "\xC5\x9B" && huU.size() == 5 &&
+                huU[2] == "\xC5\xB1",
+            "keyboard layouts: Polish and Hungarian letters only in their own layouts (German s: only \xC3\x9F)");
+      const auto huO = st::kbOwn(st::kbLayout("hu"), "o");
+      const auto plZ = st::kbOwn(st::kbLayout("pl"), "z");
+      check(moreMissing == 2 /* ß and ÿ have no capital here */ && st::kbUpper("\xC5\x82", 0x142) == "\xC5\x81" && st::kbUpper("\xC5\xBC", 0x17C) == "\xC5\xBB" &&
+                st::kbUpper("\xC5\x91", 0x151) == "\xC5\x90" && huO.size() == 3 && huO[2] == "\xC5\x91" && plZ.size() == 2 && plZ[0] == "\xC5\xBC" &&
+                st::displayText("Za\xC5\xBC\xC3\xB3\xC5\x82\xC4\x87 g\xC4\x99\xC5\x9Bl\xC4\x85 ja\xC5\xBA\xC5\x84, \xC5\x91r \xC5\xB1r") == "Za\xC5\xBC\xC3\xB3\xC5\x82\xC4\x87 g\xC4\x99\xC5\x9Bl\xC4\x85 ja\xC5\xBA\xC5\x84, \xC5\x91r \xC5\xB1r",
+            "keyboard layouts: Polish and Hungarian letters are in the font, with capitals, and kept in message text");
+    }
 
     // received on the radio: stored as sent, shown with the pictures (an emoji-only reply was an empty bubble before)
     queueChannelMsg(0, "Ann Mobile: On my way \xF0\x9F\x91\x8D", 24, 1);
@@ -1579,6 +1673,80 @@ int main(int argc, char **argv) {
     tap(keyX(1), keyY(3));  // abc
     run(200);
     check(ui::promptKeysForTest() == 0, "emoji keys: abc leads back to the letters");
+    {  // shift as on a phone (English layout: row 2 is ABC 6 units, nine letters 3 each, new line 7)
+      const int abcX = 60 * MESHTOP_W / 800, aX = 150 * MESHTOP_W / 800, backX = MESHTOP_W - 54 * MESHTOP_W / 800;
+      const std::string before = ui::promptTextForTest();
+      tap(abcX, keyY(1));
+      tap(aX, keyY(1));
+      tap(aX, keyY(1));
+      check(ui::promptTextForTest() == before + "Aa", "shift: ABC gives one capital, then lower case again");
+      tap(abcX, keyY(1));
+      tap(abcX, keyY(1));  // twice quickly
+      tap(aX, keyY(1));
+      tap(aX, keyY(1));
+      check(ui::capsLockForTest() && ui::promptTextForTest() == before + "AaAA", "shift: tapped twice is caps lock");
+      tap(abcX, keyY(1));
+      tap(aX, keyY(1));
+      check(!ui::capsLockForTest() && ui::promptTextForTest() == before + "AaAAa", "shift: tapping it again ends caps lock");
+      tapX = abcX, tapY = keyY(1), tapLeft = 40;  // held
+      run(1500);
+      tap(aX, keyY(1));
+      tap(aX, keyY(1));
+      check(ui::capsLockForTest() && ui::promptTextForTest() == before + "AaAAaAA", "shift: held is caps lock");
+      tap(abcX, keyY(1));
+      {  // more letters: hold s, slide onto ß, let go
+        const std::string had = ui::promptTextForTest();
+        const int sX = 210 * MESHTOP_W / 800;  // English row 2: ABC 6 units, a, s: the middle of s is 10.5 of 40 units
+        tapX = sX, tapY = keyY(1), tapLeft = 100000;  // held until let go below
+        run(700);
+        int x1 = 0, y = 0, kw = 0, n = ui::moreOpenForTest(&x1, &y, &kw);
+        tapX = x1 + kw / 2, tapY = y;  // slide onto it
+        run(300);
+        tapLeft = 0;  // let go
+        run(300);
+        check(n == 1 && ui::promptTextForTest() == had + "\xC3\x9F" && !ui::moreOpenForTest(&x1, &y, &kw),
+              "more letters: hold s, slide onto \xC3\x9F and let go");
+        // hold e, let go on the key: the row stays; shot; tap the second one (è); one capital first
+        tap(abcX, keyY(1));
+        tapX = 231 * MESHTOP_W / 800, tapY = keyY(0), tapLeft = 100000;  // English row 1: 1# 5 units, q w e: the middle of e is 15 of 52
+        run(800);
+        tapLeft = 0;
+        run(300);
+        n = ui::moreOpenForTest(&x1, &y, &kw);
+        shot("49-keyboard-more-letters");
+        tap(x1 + kw + kw / 2, y);
+        tap(aX, keyY(1));
+        check(n == 4 && ui::promptTextForTest() == had + "\xC3\x9F\xC3\x88" "a", "more letters: the row stays after letting go; a tap types the capital, then lower case");
+        tapX = 231 * MESHTOP_W / 800, tapY = keyY(0), tapLeft = 100000;
+        run(800);
+        tapLeft = 0;
+        run(300);
+        tap(400, 100);  // somewhere else
+        check(!ui::moreOpenForTest(&x1, &y, &kw) && ui::promptTextForTest() == had + "\xC3\x9F\xC3\x88" "a", "more letters: a tap elsewhere closes the row, nothing typed");
+        for (int k = 0; k < 3; k++) tap(MESHTOP_W - 54, keyY(0));
+      }
+      model.cfg.kbLayout = "de";
+      ui::keyboardLayoutChanged();
+      shot("47-keyboard-german");
+      tap(abcX, keyY(1));
+      tap(abcX, keyY(1));
+      shot("48-keyboard-german-caps-lock");
+      tap(abcX, keyY(1));
+      tap((int)(47 * MESHTOP_W / 56.0), keyY(0));  // German row 1: 1# 5 units, eleven letters 4 each: the 11th is ü
+      check(ui::promptTextForTest() == before + "AaAAaAA\xC3\xBC", "keyboard layout: German has \xC3\xBC where English has backspace");
+      model.cfg.kbLayout = "hu";
+      ui::keyboardLayoutChanged();
+      tapX = 600 * MESHTOP_W / 800, tapY = keyY(0), tapLeft = 100000;  // Hungarian o (1# 5 units, ten letters 4 each: o is 37-41 of 52), held
+      run(800);
+      tapLeft = 0;
+      run(300);
+      shot("50-keyboard-magyar-o");
+      tap(400, 100);
+      model.cfg.kbLayout = "en";
+      ui::keyboardLayoutChanged();
+      for (int k = 0; k < 8; k++) tap(backX, keyY(0));
+      check(ui::promptTextForTest() == before, "keyboard layout: back to English, backspace where it was");
+    }
     // room for 140 bytes: 136 letters leave room for exactly one more emoji
     ui::tourType(std::string(136, 'a'));
     tap(60, 176);
@@ -1601,6 +1769,45 @@ int main(int argc, char **argv) {
     ui::tourSend();
     run(1500);
     shot("46-emoji-sent");
+  }
+  {  // the keyboard in day mode: German, s held
+    auto kY = [](int row) { return MESHTOP_H - 276 + row * 69 + 34; };
+    model.cfg.theme = "day";
+    model.cfg.kbLayout = "de";
+    ui::themeChanged();
+    ui::keyboardLayoutChanged();
+    ui::tourOpenChat("c:0");
+    run(300);
+    ui::tourType("Gr");
+    run(300);
+    tapX = 183 * MESHTOP_W / 800, tapY = kY(1), tapLeft = 100000;  // German row 2: ABC 6 units, a, s: s is 9-12 of 46
+    run(800);
+    tapLeft = 0;
+    run(300);
+    int x1 = 0, y = 0, kw = 0;
+    check(ui::moreOpenForTest(&x1, &y, &kw) == 1, "day mode: the German keyboard offers \xC3\x9F on s, only that");
+    shot("51-keyboard-german-day");
+    tap(400, 100);
+    model.cfg.theme = "dark";
+    model.cfg.kbLayout = "en";
+    ui::themeChanged();
+    run(300);
+  }
+  {  // the user's own quick messages (issue #36): picked up without a restart, and back to the default set when empty
+    ui::showRadioSection("chats");
+    run(300);
+    bool before = onScreen(lv_screen_active(), "Anyone on?");
+    model.cfg.quickMsgs = " Test | 73!||";
+    ui::showRadioSection("radio");
+    ui::showRadioSection("chats");
+    run(300);
+    bool own = onScreen(lv_screen_active(), "Test") && !onScreen(lv_screen_active(), "Anyone on?");
+    model.cfg.quickMsgs.clear();
+    ui::showRadioSection("radio");
+    ui::showRadioSection("chats");
+    run(300);
+    bool back = onScreen(lv_screen_active(), "Anyone on?");
+    check(before && own && back, "quick messages: the user's own replace the default set, and come back when cleared");
   }
   printf("%s (%d failed)\n", fails ? "SELF-CHECK FAILED" : "SELF-CHECK OK", fails);
   return fails ? 1 : 0;

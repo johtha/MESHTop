@@ -64,6 +64,9 @@ bool trafficPanelFolded();
 void showSetup(bool on, const char *ssid);
 void showWifiSetup();  // the on-screen Wi-Fi picker without the setup hotspot (STATUS > Wi-Fi)
 void themeChanged();
+void keyboardLayoutChanged();
+bool capsLockForTest();
+int moreOpenForTest(int *x1, int *y, int *keyW);  // the row of more letters: how many (0: closed), its left end, middle height, key width  // the keyboard layout setting changed (also run once when the keyboards are made)
 void namesChanged();  // the "emoji in names" setting changed: every screen is built again
 void radioChanged();
 void radioResult(bool ok, const std::string &text);  // toast from the companion client

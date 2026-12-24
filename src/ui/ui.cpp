@@ -1397,6 +1397,10 @@ static void buildFind() {
   lv_obj_align(findKb, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_keyboard_set_textarea(findKb, findTa);
   lv_obj_set_style_text_font(findKb, F18, 0);
+  lv_obj_remove_event_cb(findKb, lv_keyboard_def_event_cb);
+  lv_obj_add_event_cb(findKb, keyboardKey, LV_EVENT_VALUE_CHANGED, nullptr);
+  keyboardSetup(findKb);
+  keyboardApply(findKb);
   lv_obj_add_event_cb(findKb, [](lv_event_t *) { hide(findPanel, true); mineDirty = true; }, LV_EVENT_READY, nullptr);
   lv_obj_add_event_cb(findKb, [](lv_event_t *) { hide(findPanel, true); mineDirty = true; }, LV_EVENT_CANCEL, nullptr);
   if (!findTimer) {
@@ -1409,6 +1413,7 @@ static void buildFind() {
 void openFind(const char *q) {
   lv_textarea_set_text(findTa, q ? q : "");
   hide(findPanel, false);
+  lv_keyboard_set_mode(findKb, LV_KEYBOARD_MODE_TEXT_LOWER);  // picks up the keyboard layout setting
   lv_obj_move_foreground(findPanel);
   runFind();
 }

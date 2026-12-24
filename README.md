@@ -199,11 +199,12 @@ use the map pack maker rather than downloading tiles in bulk.
 ## Contributors
 Thank you to everyone who has helped make MESHtop better:
 [Symo](https://github.com/Symo) (the Linux and Raspberry Pi build),
-[OE9MHV](https://github.com/OE9MHV) (the fix for a radio stuck on "Syncing" with a full contact list),
+[OE9MHV](https://github.com/OE9MHV) (the fix for a radio stuck on "Syncing", the map source setting, and accented letters and keyboard layouts),
 [alekm](https://github.com/alekm) (testing the ESP32-P4 panels),
 [mopwr](https://github.com/mopwr), [thufer2002](https://github.com/thufer2002),
 [skykingisepic](https://github.com/skykingisepic), [grumpyMutant](https://github.com/grumpyMutant),
-[OutwittedSquirrel](https://github.com/OutwittedSquirrel) and [SHEDCETERA](https://github.com/SHEDCETERA).
+[OutwittedSquirrel](https://github.com/OutwittedSquirrel), [SHEDCETERA](https://github.com/SHEDCETERA) and
+[iTracMan](https://github.com/iTracMan).
 What each of them did is in [CREDITS.md](CREDITS.md). Helped and not listed, or listed and would rather not be?
 Open an issue.
 

@@ -33,6 +33,7 @@ extern std::string sdInfo;         // the card line on the status screen (sdInfo
 extern std::atomic<bool> sdOk;       // a card is mounted
 extern std::atomic<bool> sdChecked;  // the card has been looked for (mounted or not)
 extern std::atomic<bool> cartoDay;   // ...and CARTO's light map is wanted by day too
+extern std::atomic<int> mapSrc;     // Map source: 0 SD first, 1 online first, 2 SD only
 extern std::atomic<bool> hasCarto;   // a CARTO key is set
 void sdBegin();
 void doTile(const Req &r, bool online);  // network task: one tile from the card or the internet

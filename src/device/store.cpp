@@ -39,6 +39,7 @@ void load(DeviceCfg &c, Lists &l) {
   st::Settings &s = c.s;
   s.server = st::cleanServer(getS(p, "server", s.server));  // saved before 3.1.41: may be a pasted page address
   s.area = getS(p, "area", s.area);
+  s.areaChosen = p.isKey("areaok") ? p.getBool("areaok", false) : s.area != st::Settings().area;
   s.radiusMi = p.getInt("radius", s.radiusMi);
   s.watchRepeater = getS(p, "rpt", s.watchRepeater);
   s.myNodesText = getS(p, "mynodes", s.myNodesText);
@@ -59,12 +60,14 @@ void load(DeviceCfg &c, Lists &l) {
   s.useCoreScope = p.getBool("cs", s.useCoreScope);
   s.radioPin = p.getInt("rpin", s.radioPin);
   s.radioName = getS(p, "rname", s.radioName);
+  s.quickMsgs = getS(p, "quick", s.quickMsgs);
   s.chatsToSd = p.getBool("chatsd", s.chatsToSd);
   s.nameEmoji = p.getBool("nemoji", s.nameEmoji);
   s.phoneMode = p.getBool("phone", s.phoneMode);
   s.alertSound = p.getBool("sound", s.alertSound);
   s.logToSd = p.getBool("logsd", s.logToSd);
   s.wifiTx = getS(p, "wifitx", s.wifiTx);
+  s.kbLayout = getS(p, "kblayout", s.kbLayout);
   s.demo = p.getBool("demo", s.demo);
   s.mutedChannels = getS(p, "muted", s.mutedChannels);
   s.unsavedChats = getS(p, "nosave", s.unsavedChats);
@@ -72,6 +75,7 @@ void load(DeviceCfg &c, Lists &l) {
   c.tz = getS(p, "tz", c.tz);
   c.cartoKey = getS(p, "carto", c.cartoKey);
   c.cartoDay = p.getBool("cartoday", c.cartoDay);
+  c.mapSrc = p.getInt("mapsrc", c.mapSrc);
   c.brightness = p.getInt("bright", c.brightness);
   l.myNodes = unpackList(getS(p, "l_mine", ""));
   l.mentions = unpackList(getS(p, "l_ment", ""));
@@ -85,6 +89,7 @@ void saveCfg(const DeviceCfg &c) {
   const st::Settings &s = c.s;
   p.putString("server", s.server.c_str());
   p.putString("area", s.area.c_str());
+  p.putBool("areaok", s.areaChosen);
   p.putInt("radius", s.radiusMi);
   p.putString("rpt", s.watchRepeater.c_str());
   p.putString("mynodes", s.myNodesText.c_str());
@@ -105,12 +110,14 @@ void saveCfg(const DeviceCfg &c) {
   p.putBool("cs", s.useCoreScope);
   p.putInt("rpin", s.radioPin);
   p.putString("rname", s.radioName.c_str());
+  p.putString("quick", s.quickMsgs.c_str());
   p.putBool("chatsd", s.chatsToSd);
   p.putBool("nemoji", s.nameEmoji);
   p.putBool("phone", s.phoneMode);
   p.putBool("sound", s.alertSound);
   p.putBool("logsd", s.logToSd);
   p.putString("wifitx", s.wifiTx.c_str());
+  p.putString("kblayout", s.kbLayout.c_str());
   p.putBool("demo", s.demo);
   p.putString("muted", s.mutedChannels.c_str());
   p.putString("nosave", s.unsavedChats.c_str());
@@ -118,6 +125,7 @@ void saveCfg(const DeviceCfg &c) {
   p.putString("tz", c.tz.c_str());
   p.putString("carto", c.cartoKey.c_str());
   p.putBool("cartoday", c.cartoDay);
+  p.putInt("mapsrc", c.mapSrc);
   p.putInt("bright", c.brightness);
   p.end();
 }

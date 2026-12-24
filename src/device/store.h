@@ -13,6 +13,7 @@ struct DeviceCfg {
   st::Settings s;
   std::string tz = "CST6CDT,M3.2.0,M11.1.0";  // POSIX TZ (US Central)
   std::string cartoKey;
+  int mapSrc = 0;  // Map source: 0 SD card first (as before), 1 online first with the SD as backup, 2 SD only
   bool cartoDay = false;  // with a key: CARTO's light map by day too (otherwise OpenStreetMap)
   int brightness = 100;
 };

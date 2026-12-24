@@ -8,6 +8,7 @@
 #include "net.h"
 #include "store.h"
 #include "core/chatlog.h"
+#include "core/kblayouts.h"
 #include "core/server.h"
 #include "app/board_name.h"
 
@@ -249,6 +250,11 @@ static void handleRoot() {
   h += select("style", "Night map style", s.mapStyle, {{"dark", "Dark"}, {"light", "Light (dimmed)"}, {"none", "No map (grid only)"}});
   h += text("carto", "CARTO API key (optional)", c.cartoKey,
             "Leave empty for the panel's own night map: OpenStreetMap, darkened here, in colour. With a key the night map is CARTO's instead: black with grey roads.");
+  h += select("mapsrc", "Map source", std::to_string(c.mapSrc),
+              {{"0", "SD card first, download what is missing"}, {"1", "Online first, SD card as backup"}, {"2", "SD card only (no downloads)"}});
+  h += "<p class=h>Online first suits a card with an older or coarser map: the panel shows the newest tiles and falls back to the card "
+       "when a download fails. After three failures in a row it uses the card for 3 minutes before it tries online again. "
+       "SD card only never downloads a tile.</p>";
   h += check("cartoday", "Use CARTO for the day map too (needs the key)", c.cartoDay);
   h += check("ctrl", "Show CONTROL packets (ACKs etc.)", s.showControl);
   h += "<h2>MY NODES + ALERTS</h2>";
@@ -264,12 +270,19 @@ static void handleRoot() {
   h += "<h2>YOUR RADIO</h2><p class=h>Send and receive on the mesh through your own MeshCore companion radio (e.g. XIAO nRF52840 + Wio-SX1262 with Companion Radio BLE firmware). Turn it on or off with the data source above. Disconnect the phone app from it first.</p>";
   h += text("rname", "Radio name (optional)", s.radioName, "Part of the Bluetooth name, e.g. MeshCore-DudeXIAO. Empty = nearest MeshCore radio.");
   h += numF("rpin", "Radio Bluetooth PIN", s.radioPin, 0, 999999, "MeshCore default is 123456.");
+  h += text("quick", "Quick messages (optional)", s.quickMsgs,
+            "The buttons under a chat, separated by |. Example: Test|73!|Copy that. Empty = MESHtop's own set.");
   h += check("chatsd", "Keep my chats on the SD card", s.chatsToSd);
   h += "<p class=h>Messages you send and receive on MESHtop are saved on the memory card, so they're still there after a restart. Read them on the <a href=/messages>Messages page</a>.</p>";
   h += check("phone", "Leave messages for my phone", s.phoneMode);
   h += "<p class=h>Messages stay waiting on your radio, so the MeshCore phone app still gets them. MESHtop shows channel messages from what your radio hears; direct messages only reach the phone app. Messages you send from MESHtop never appear in the phone app.</p>";
   h += "<h2>DISPLAY</h2>";
   h += check("nemoji", "Show emoji in names", s.nameEmoji);
+  {
+    std::vector<std::pair<const char *, const char *>> kb;
+    for (const st::KbLayout &l : st::KB_LAYOUTS) kb.push_back({l.id, l.name});
+    h += select("kblayout", "Keyboard layout", s.kbLayout, kb);
+  }
   h += "<p class=h>Names of nodes, people and channels are shown with their emoji. Untick this for plain names. Emoji in messages are always shown.</p>";
   h += numF("bright", "Brightness (%)", c.brightness, 10, 100);
   h += numF("ambient", "Go back to the map when untouched for (minutes, 0 = never)", s.idleMin, 0, 240);
@@ -331,6 +344,7 @@ static void handleSave() {
   s.server = st::cleanServer(arg("server"));  // a pasted page address ("…/live#/live") becomes the server's
   if (s.server.empty()) s.server = st::Settings().server;
   s.area = arg("area");
+  s.areaChosen = true;  // the settings page shows the area: saving it is choosing it
   if (s.area.empty()) s.area = st::Settings().area;
   s.radiusMi = argInt("radius", s.radiusMi, 5, 300);
   s.watchRepeater = arg("rpt");
@@ -339,6 +353,7 @@ static void handleSave() {
   if (server.hasArg("theme")) s.theme = arg("theme");
   c.cartoKey = arg("carto");
   c.cartoDay = server.hasArg("cartoday");
+  c.mapSrc = argInt("mapsrc", c.mapSrc, 0, 2);
   s.showControl = server.hasArg("ctrl");
   s.myNodesText = arg("mynodes");
   s.alertMyNodes = server.hasArg("almine");
@@ -351,6 +366,7 @@ static void handleSave() {
   s.alertSound = server.hasArg("sound");
   s.logToSd = server.hasArg("logsd");
   if (server.hasArg("wifitx")) s.wifiTx = arg("wifitx");
+  if (server.hasArg("kblayout")) s.kbLayout = st::kbLayout(arg("kblayout")).id;
   c.brightness = argInt("bright", c.brightness, 10, 100);
   s.idleMin = argInt("ambient", s.idleMin, 0, 240);
   s.dimMode = arg("dim");
@@ -360,6 +376,7 @@ static void handleSave() {
   else if (data == "corescope") s.useCoreScope = true, s.radioOn = false;
   else if (data == "both") s.useCoreScope = true, s.radioOn = true;
   s.radioName = arg("rname");
+  if (server.hasArg("quick")) s.quickMsgs = arg("quick");
   s.radioPin = argInt("rpin", s.radioPin, 0, 999999);
   s.chatsToSd = server.hasArg("chatsd");
   s.nameEmoji = server.hasArg("nemoji");

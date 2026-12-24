@@ -12,6 +12,10 @@ namespace ui {
 
 extern st::Model *M;
 extern st::Platform *P;
+// the letter pages of both keyboards (ui_radio.cpp): layout from the settings, shift as on a phone
+void keyboardSetup(lv_obj_t *kb);
+void keyboardKey(lv_event_t *e);
+void keyboardApply(lv_obj_t *kb);
 
 // Colour palette: dark (night) or day. Switching theme rebuilds the UI with the other palette.
 struct Palette {

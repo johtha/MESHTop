@@ -9,6 +9,7 @@
 #include <string>
 
 #include "emoji_ranges.h"
+#include "kblayouts.h"
 
 namespace st {
 
@@ -50,6 +51,10 @@ inline std::string displayText(const std::string &in, bool emoji = true) {
     for (int k = 1; k < len; k++) cp = (cp << 6) | ((unsigned char)in[i + k] & 0x3F);
     i += len;
     if (emoji && isEmoji(cp)) {
+      out.append(in, i - len, len);
+      continue;
+    }
+    if ((cp >= 0xC0 && cp <= 0xFF) || st::kbExtraLetter(cp)) {  // letters with accents: the panel's fonts draw them (font_latin_NN.c)
       out.append(in, i - len, len);
       continue;
     }

@@ -71,7 +71,7 @@ int main() {
         {"\xF0\x9F\x8D\x93\xF0\x9F\x8D\x93", "a1b2c3d4e5f60718", "a1b2c3d4"},  // all emoji: the start of the ID
         {"\xF0\x9F\x8D\x93", "", "(unnamed)"},
         {"#nwburbs", "", "#nwburbs"},
-        {"Caf\xC3\xA9 Node", "", "Cafe Node"},
+        {"Caf\xC3\xA9 Node", "", "Caf\xC3\xA9 Node"},  // accented letters are drawn from 3.1.53 (#34), no longer made plain
         {"", "abcd", ""},
     };
     Case withEmoji[] = {
@@ -80,7 +80,7 @@ int main() {
         {"\xF0\x9F\x8D\x93\xF0\x9F\x8D\x93", "a1b2c3d4e5f60718", "\xF0\x9F\x8D\x93\xF0\x9F\x8D\x93"},
         {"\xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD Base", "", "\xF0\x9F\x91\x8D Base"},  // skin tone dropped
         {"\xE4\xB8\xAD\xE6\x96\x87", "abcd1234ef", "abcd1234"},  // no pictures for these: the start of the ID
-        {"Caf\xC3\xA9 \xE2\x98\x95", "", "Cafe \xE2\x98\x95"},
+        {"Caf\xC3\xA9 \xE2\x98\x95", "", "Caf\xC3\xA9 \xE2\x98\x95"},
         {"\xEF\xB8\x8F", "", "(unnamed)"},  // nothing but a mark that draws nothing
         {"#nwburbs", "", "#nwburbs"},
     };

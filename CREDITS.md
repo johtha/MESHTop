@@ -10,7 +10,8 @@ that draws on outside work.
 | Who | What they did |
 |---|---|
 | [Symo](https://github.com/Symo) | Wrote the Linux and Raspberry Pi build (`linux/`). Reported the empty boxes in names that have emoji, with a clear write-up of the choices, which led to colour emoji in 3.1.32. Gave the board's own name to the start-up line, Status page and settings page (3.1.51). |
-| [OE9MHV](https://github.com/OE9MHV) | Found why the panel stayed on "Syncing" with a full contact list, and wrote the fix (3.1.52, issue #26). |
+| [OE9MHV](https://github.com/OE9MHV) | Found why the panel stayed on "Syncing" with a full contact list, and wrote the fix (3.1.52, issue #26). Wrote the Map source setting (3.1.53, #30), and the accented letters and keyboard layouts (3.1.53, #34). |
+| [iTracMan](https://github.com/iTracMan) | Found the missed taps under load and worked out why (#32), the default area shared by "Share my area" (#31), and the bot check in front of the UK Mesh server (#33). |
 | [alekm](https://github.com/alekm) | Tested the ESP32-P4 build on the 7", 9" and 10.1" panels (issue #29). |
 | [mopwr](https://github.com/mopwr) | Found that a battery cures the jitter at full brightness (issue #23). Sent a CoreScope server for the list. |
 | [thufer2002](https://github.com/thufer2002) | Tested the jitter at full brightness step by step, with video and photos, and found where it starts (issue #23). |
@@ -45,7 +46,7 @@ Helped and not listed here, or listed and would rather not be? Open an issue or 
 | [WiFiManager](https://github.com/tzapu/WiFiManager) | MIT |
 | [Arduino-ESP32](https://github.com/espressif/arduino-esp32) core, via [pioarduino](https://github.com/pioarduino/platform-espressif32) | LGPL-2.1 (core), Apache-2.0 (platform) |
 | [ESP-IDF](https://github.com/espressif/esp-idf) v5.5 (rebuilt with the settings below; its FatFs with exFAT switched on) | Apache-2.0 (FatFs: ChaN's BSD-style licence) |
-| Montserrat font (as shipped with LVGL) | SIL Open Font License 1.1 |
+| Montserrat font (as shipped with LVGL; `src/ui/font_latin_NN.c` holds the Latin-1 letters with accents, made from it with lv_font_conv) | SIL Open Font License 1.1 |
 
 ## Artwork compiled into the firmware
 

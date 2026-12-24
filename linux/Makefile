@@ -40,7 +40,7 @@ SHARED := $(ROOT)/src/main.cpp $(ROOT)/src/device/store.cpp $(ROOT)/src/device/w
           $(ROOT)/src/app/demo.cpp $(ROOT)/src/app/radio_bridge.cpp $(ROOT)/sim/extmem_host.cpp \
           $(ROOT)/src/device/logfile.cpp
 # C files from src/ (the colour emoji pictures, 3.1.32)
-SHARED_C := $(ROOT)/src/ui/emoji_data.c
+SHARED_C := $(ROOT)/src/ui/emoji_data.c $(wildcard $(ROOT)/src/ui/font_latin_*.c)
 OWN := main_linux.cpp board_linux.cpp board_name.cpp net_linux.cpp ble_linux.cpp radio_serial.cpp radio_ble.cpp compat/preferences.cpp compat/webserver.cpp
 APP_OBJ := $(patsubst %.cpp,$(BUILD)/shared/%.o,$(notdir $(SHARED))) $(patsubst %.c,$(BUILD)/shared/%.o,$(notdir $(SHARED_C))) $(patsubst %.cpp,$(BUILD)/own/%.o,$(OWN))
 HDRS := $(wildcard $(ROOT)/src/*/*.h) $(wildcard *.h) $(wildcard compat/*.h) $(wildcard compat/*/*.h)

@@ -150,6 +150,16 @@ take turns: whichever connects first has it.
 If you have more than one MeshCore radio nearby, put part of your radio's Bluetooth name in **Radio name** on
 the settings page so the panel picks the right one.
 
+### Keyboard layout and letters with accents
+- **Layout:** pick yours under **Keyboard layout** on the settings page: English (the default), Deutsch,
+  Français, Español, Svenska / Suomi, Norsk / Dansk, Polski or Magyar. The message box and the search use it.
+- **More letters:** hold a letter for its accents, as on a phone: **s** gives **ß**, **e** gives **é è ê ë**,
+  and so on. Slide onto one and let go, or let go and tap it. A small letter in a key's corner shows that your
+  language has a letter behind it.
+- **Capitals:** **ABC** gives one capital. Tap it twice or hold it for caps lock: the arrow gets a bar under it;
+  tap it again to end it.
+- Letters with accents in messages and names are drawn on every screen, whichever layout you use.
+
 ### No CoreScope in your area? No Wi-Fi?
 - **No Wi-Fi at all:** on the welcome screen, tap **Use without Wi-Fi (radio only)** and pair your radio on MESH.
   The panel takes its clock from your radio and centres the map on your radio's position (set one in MESH > My
