@@ -9,6 +9,9 @@
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_panel_rgb.h>
 #include <esp_heap_caps.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
 
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
@@ -42,15 +45,62 @@ static void flush(lv_display_t *disp, const lv_area_t *a, uint8_t *px) {
   lv_display_flush_ready(disp);
 }
 
-static void readTouch(lv_indev_t *, lv_indev_data_t *data) {
-  lgfx::touch_point_t p;
-  if (touch.getTouchRaw(&p, 1)) {
-    data->state = LV_INDEV_STATE_PRESSED;
-    data->point.x = p.x;
-    data->point.y = p.y;
-  } else {
-    data->state = LV_INDEV_STATE_RELEASED;
+// Touch is read by a task of its own, every 10 ms (3.1.53, issue #32). LVGL only reads it while the screen loop
+// runs, and a pass that draws the map or handles a burst of the live feed can take longer than a quick tap: the
+// tap began and ended between two reads and was lost, or two quick key presses read as one finger sliding across
+// the keyboard. The task keeps every press and release in order, and the read callback hands them to LVGL one by
+// one (continue_reading), so each tap arrives, however long the loop was busy.
+// The I2C bus is shared with the IO expander (backlight): i2cMtx keeps the two apart.
+static SemaphoreHandle_t i2cMtx = nullptr;
+struct TouchEv {
+  bool pressed;
+  int16_t x, y;
+};
+static TouchEv touchQ[16];
+static uint8_t touchHead = 0, touchCount = 0;
+static TouchEv touchNow = {false, 0, 0};  // the latest reading
+static portMUX_TYPE touchMux = portMUX_INITIALIZER_UNLOCKED;
+
+static bool touchRead(lgfx::touch_point_t &p) {
+  if (i2cMtx) xSemaphoreTake(i2cMtx, portMAX_DELAY);
+  bool down = touch.getTouchRaw(&p, 1) > 0;
+  if (i2cMtx) xSemaphoreGive(i2cMtx);
+  return down;
+}
+
+static void touchTask(void *) {
+  for (;;) {
+    lgfx::touch_point_t p;
+    bool down = touchRead(p);
+    portENTER_CRITICAL(&touchMux);
+    if (down != touchNow.pressed) {  // a press or a release: keep it, in order (the oldest goes if 16 are waiting)
+      TouchEv e = {down, down ? (int16_t)p.x : touchNow.x, down ? (int16_t)p.y : touchNow.y};
+      if (touchCount == sizeof touchQ / sizeof touchQ[0]) {
+        touchHead = (touchHead + 1) % (sizeof touchQ / sizeof touchQ[0]);
+        touchCount--;
+      }
+      touchQ[(touchHead + touchCount++) % (sizeof touchQ / sizeof touchQ[0])] = e;
+    }
+    touchNow.pressed = down;
+    if (down) touchNow.x = p.x, touchNow.y = p.y;
+    portEXIT_CRITICAL(&touchMux);
+    vTaskDelay(pdMS_TO_TICKS(10));
   }
+}
+
+static void readTouch(lv_indev_t *, lv_indev_data_t *data) {
+  portENTER_CRITICAL(&touchMux);
+  TouchEv e = touchNow;
+  if (touchCount) {  // a press or release LVGL hasn't seen yet: that first, then the next
+    e = touchQ[touchHead];
+    touchHead = (touchHead + 1) % (sizeof touchQ / sizeof touchQ[0]);
+    touchCount--;
+    data->continue_reading = touchCount > 0;
+  }
+  portEXIT_CRITICAL(&touchMux);
+  data->state = e.pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+  data->point.x = e.x;
+  data->point.y = e.y;
 }
 
 static uint32_t tick() { return millis(); }
@@ -63,7 +113,12 @@ static bool probe(uint8_t addr) {
 // As in board.cpp: once the touch driver owns the I2C port, the expander is reached through LovyanGFX's
 // I2C helper so the two never fight over the bus. Everything runs on the UI thread.
 static bool i2cByte(uint8_t addr, uint8_t v) {
-  if (i2cViaLgfx) return lgfx::i2c::transactionWrite(I2C_NUM_0, addr, &v, 1, 400000).has_value();
+  if (i2cViaLgfx) {
+    if (i2cMtx) xSemaphoreTake(i2cMtx, portMAX_DELAY);
+    const bool ok = lgfx::i2c::transactionWrite(I2C_NUM_0, addr, &v, 1, 400000).has_value();
+    if (i2cMtx) xSemaphoreGive(i2cMtx);
+    return ok;
+  }
   Wire.beginTransmission(addr);
   Wire.write(v);
   return Wire.endTransmission() == 0;
@@ -176,6 +231,8 @@ bool begin() {
   lv_indev_t *in = lv_indev_create();
   lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
   lv_indev_set_read_cb(in, readTouch);
+  i2cMtx = xSemaphoreCreateMutex();
+  xTaskCreatePinnedToCore(touchTask, "touch", 3072, nullptr, 2, nullptr, 1);  // see board.cpp
   setExio(EXIO_BL, true);
   return true;
 }
@@ -191,7 +248,7 @@ void loop() {}
 
 bool touchHeld() {
   lgfx::touch_point_t p;
-  return touch.getTouchRaw(&p, 1) > 0;
+  return touchRead(p);
 }
 
 }  // namespace board
