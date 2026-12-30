@@ -1,5 +1,6 @@
 // MESHtop UI: shell (top bar, tabs), FEED, CHANNELS, MY NODES, STATUS, Find node, Alerts.
 #include "ui.h"
+#include "core/clockfmt.h"
 
 #include <algorithm>
 #include <cmath>
@@ -314,7 +315,10 @@ static void updateTopBar() {
     time_t sec = (time_t)(now / 1000);
     struct tm g;
     gmtime_r(&sec, &g);
-    snprintf(b, sizeof b, "%d:%02d %s   %02d:%02dZ", h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM", g.tm_hour, g.tm_min);
+    if (use12hClock())
+      snprintf(b, sizeof b, "%d:%02d %s   %02d:%02dZ", h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM", g.tm_hour, g.tm_min);
+    else
+      snprintf(b, sizeof b, "%02d:%02d   %02d:%02dZ", h, m, g.tm_hour, g.tm_min);
   } else snprintf(b, sizeof b, "--:--");
   lv_label_set_text(clockLbl, b);
   if (unseenAlerts > 0) {

@@ -1,5 +1,6 @@
 // Settings page served by the panel itself: http://meshtop.local (or the IP shown on STATUS)
 #include "web.h"
+#include "core/clockfmt.h"
 
 #include <Arduino.h>
 #include <WebServer.h>
@@ -207,7 +208,7 @@ static void handleMessages() {
       struct tm lt;
       localtime_r(&t, &lt);
       char when[32];
-      strftime(when, sizeof when, "%b %d, %I:%M %p", &lt);
+      strftime(when, sizeof when, use12hClock() ? "%b %d, %I:%M %p" : "%b %d, %H:%M", &lt);
       h += String("<div class='m") + (m.mine ? " me" : "") + "'><span class=t>" + when + "</span><div class=w>" + esc(m.mine ? "You" : m.who) + "</div><div class=x>" +
            esc(m.text) + "</div></div>";
     }
