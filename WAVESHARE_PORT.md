@@ -1,81 +1,79 @@
-# MESHtop på Waveshare ESP32-S3-Touch-LCD-7
+# MESHtop on the Waveshare ESP32-S3-Touch-LCD-7
 
-Överlämning till Claude Code. Svara användaren på svenska.
+The `waveshare7` branch runs MESHtop on the Waveshare ESP32-S3-Touch-LCD-7 (800x480, 16 MB flash, 8 MB PSRAM).
+It is **not** for the 7B model, which has a 1024x600 screen.
 
-## Nuläge (2026-12-30)
+## Status
 
-- Koden är klar, incheckad och pushad till grenen `waveshare7` på https://github.com/johtha/MESHTop (commit 919c45c).
-- `waveshare7` och `crowpanel7` byggde utan fel med version 3.1.54 (2026-12-24).
-- **Inget är testat på hårdvara.** Kortet var beställt men inte framme när koden skrevs.
-- Ingen pull request är skapad mot HamRadioDude och ingen release är gjord.
+Tested on one board with version 3.1.54:
 
-## Ändringar mot main
-
-| Fil | Ändring |
+| Feature | Status |
 |---|---|
-| `platformio.ini` | Miljön `waveshare7`: bygger på `crowpanel7` med `-DMESHTOP_WAVESHARE7=1` |
-| `src/device/board_waveshare7.cpp` | Ny: skärm, GT911-touch (egen task), CH422G, bakgrundsljus |
-| `src/device/board.cpp` | Stängs av när `MESHTOP_WAVESHARE7` är satt |
-| `src/device/net_card.cpp` | SD-stift: SCK 12, MISO 13, MOSI 11. GPIO 6 som låtsas-CS |
-| `src/app/board_name.h` | Kortets namn |
-| `src/device/net.cpp` | mDNS slås på efter `ESPmDNS.h` i stället för `mdns.h` |
+| Display and touch | Works |
+| Wi-Fi, settings page and CoreScope server | Works |
+| microSD card (FAT32) and offline map pack | Works |
+| Bluetooth to a MeshCore companion radio | Not tested yet |
 
-När `board.cpp` ändras i originalprojektet kan samma ändring behöva föras över till `board_waveshare7.cpp`.
+## Differences from the CrowPanel
 
-## Kortet
+- The backlight can only be switched on or off, not dimmed.
+- There is no buzzer.
+- The microSD card needs no switch settings.
+- Do not connect anything to GPIO 6 on the sensor connector. The SD card driver uses it.
+- There is no LoRa radio on the board. As with the CrowPanel, the radio is a separate MeshCore companion.
 
-- Exakt modell: ESP32-S3-Touch-LCD-7 (800x480). Inte "7B" (1024x600).
-- Bakgrundsljuset går bara att slå av och på. Ingen summer.
-- Koppla inget till GPIO 6 på sensorkontakten.
-- CH422G: EXIO1 touch-reset, EXIO2 bakgrundsljus, EXIO3 LCD-reset, EXIO4 SD CS (hålls låg), EXIO5 USB/CAN (hålls låg).
-
-## Bygga
+## Build
 
     pio run -e waveshare7
-    pio run -e crowpanel7
 
-Bin-filerna ligger i `dist/` (inte i git):
+The files are written to `.pio/build/waveshare7/`:
 
-- `meshtop-waveshare7-v3.1.54-FULL-at-0x0.bin`: första gången. Raderar sparade inställningar.
-- `meshtop-waveshare7-v3.1.54-UPDATE-at-0x10000.bin`: senare uppdateringar.
+| File | Address | Use |
+|---|---|---|
+| `firmware.factory.bin` | `0x0` | First installation. Erase the flash first. Saved settings are lost. |
+| `firmware.bin` | `0x10000` | Updates. Do not erase. Settings are kept. |
 
-### Problem vid första bygget (kan återkomma på en ny dator)
+## Flash
 
-- ESP32-biblioteken blev halvt uppackade. Lösning: ladda ner biblioteksmappen på nytt.
-- SCons hittade inte en av sina egna filer. Lösning: SCons-versionen byttes till 4.11.1 i
-  `%USERPROFILE%\.platformio\platforms\espressif32\platform.json` (originalet sparat som `platform.json.orig`).
-  Ändringen ligger utanför repot och försvinner om plattformen installeras om.
+1. Connect the board to the computer with the port marked **USB**.
+2. If the flasher cannot connect, hold **BOOT**, press **RESET**, then release **BOOT**.
+3. Flash the file at the address shown above, for example:
 
-## Test när kortet kommer
+       esptool --chip esp32s3 --port COM5 write-flash --erase-all 0x0 firmware.factory.bin
 
-1. Anslut till porten märkt **UART**.
-2. Kör `esptool flash_id`: ska visa 16 MB flash. Modulen ska vara märkt N16R8 (8 MB PSRAM).
-3. Flasha FULL-filen vid 0x0 och läs loggen på 115200 baud. Ingen omstartsloop.
-4. Bild: rätt färger, stilla bild.
-5. Touch: alla hörn, och snabba tryck.
-6. Wifi och CoreScope-servern.
-7. Bluetooth till en MeshCore-radio med "Companion Radio (BLE)".
-8. SD-kort (FAT32 eller exFAT).
+4. Press **RESET**.
 
-LoRa ingår inte i panelen. Radion är en separat enhet för 868 MHz, och bara en klient åt gången kan ansluta.
+On the tested board, flashing through the port marked **UART** did not work. The serial log is sent to that
+port, so it cannot be read over **USB**. The log can instead be read on the settings page, or on the SD card in
+`scopething/logs`.
 
-## Synka med originalet
+## Build problems on Windows
 
-    git fetch upstream
-    git switch main
-    git merge --ff-only upstream/main
-    git push origin main
-    git switch waveshare7
-    git merge main
-    git push
+- **`MSys/Mingw is not supported`**: build from PowerShell or Command Prompt, not from Git Bash.
+- **`No module named 'SCons.Tool.FortranCommon'`**: in
+  `%USERPROFILE%\.platformio\platforms\espressif32\platform.json`, change the `tool-scons` entry to
+  `"package-version": "4.41101.0"` and
+  `"version": "https://github.com/pioarduino/scons/releases/download/4.11.1/scons-local-4.11.1.tar.gz"`.
+- **esptool stops with `UnicodeEncodeError`**: set the environment variable `PYTHONIOENCODING=utf-8`.
 
-Saknas `upstream`: `git remote add upstream https://github.com/HamRadioDude/MESHTop.git`
+## Changes from the main branch
 
-Vill användaren hålla sin e-postadress privat, sätt GitHubs noreply-adress med `git config user.email`
-i den nya klonen.
+| File | Change |
+|---|---|
+| `platformio.ini` | New environment `waveshare7`, based on `crowpanel7` with `-DMESHTOP_WAVESHARE7=1` |
+| `src/device/board_waveshare7.cpp` | New: display, GT911 touch, CH422G I/O expander, backlight |
+| `src/device/board.cpp` | Left out of the Waveshare build |
+| `src/device/net_card.cpp` | SD card pins: SCK 12, MISO 13, MOSI 11 |
+| `src/app/board_name.h` | Board name |
+| `src/device/net.cpp` | mDNS is enabled only when `ESPmDNS.h` is available |
 
-## Källor
+CH422G outputs: EXIO1 touch reset, EXIO2 backlight, EXIO3 LCD reset, EXIO4 SD chip select (held low),
+EXIO5 USB/CAN select (held low).
 
-- https://github.com/HamRadioDude/MESHTop
-- https://github.com/waveshareteam/ESP32-S3-Touch-LCD-7
-- https://docs.waveshare.com/ESP32-S3-Touch-LCD-7
+A change to `board.cpp` on the main branch may also be needed in `board_waveshare7.cpp`.
+
+## References
+
+- [MESHtop](https://github.com/HamRadioDude/MESHTop), the original project
+- [Waveshare documentation](https://docs.waveshare.com/ESP32-S3-Touch-LCD-7)
+- [Waveshare examples](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-7)
