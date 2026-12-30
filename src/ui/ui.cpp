@@ -1,6 +1,7 @@
 // MESHtop UI: shell (top bar, tabs), FEED, CHANNELS, MY NODES, STATUS, Find node, Alerts.
 #include "ui.h"
 #include "core/clockfmt.h"
+#include "core/wakeflag.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1850,6 +1851,10 @@ bool isIdle() { return idle; }
 static bool wantDay();
 static void applyTheme(bool day);
 static void fastTimer(lv_timer_t *) {  // 250 ms
+  if (wakeRequested.exchange(false)) {
+    lv_display_trigger_activity(nullptr);  // restarts the untouched time, so it stays lit while motion goes on
+    wake();
+  }
   if (idle && lv_display_get_inactive_time(nullptr) < 1000) wake();  // touched: full brightness again
   if (curScreen == S_MAP) {
     mapTick();

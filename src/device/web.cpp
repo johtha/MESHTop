@@ -1,6 +1,7 @@
 // Settings page served by the panel itself: http://meshtop.local (or the IP shown on STATUS)
 #include "web.h"
 #include "core/clockfmt.h"
+#include "core/wakeflag.h"
 
 #include <Arduino.h>
 #include <WebServer.h>
@@ -450,6 +451,11 @@ void begin() {
   server.on("/messages", HTTP_GET, handleMessages);
   server.on("/unlock", HTTP_POST, handleUnlock);
   server.on("/log", HTTP_GET, handleLog);
+  server.on("/wake", [] {  // for a motion sensor: lights the screen like a touch, changes nothing else
+    wakeRequested = true;
+    Serial.println("[web] wake");
+    server.send(200, "text/plain", "ok");
+  });
   {
     static const char *HEADERS[] = {"Cookie"};
     server.collectHeaders(HEADERS, 1);

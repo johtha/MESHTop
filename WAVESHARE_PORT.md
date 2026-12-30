@@ -22,6 +22,20 @@ Tested on one board with version 3.1.54:
 - Do not connect anything to GPIO 6 on the sensor connector. The SD card driver uses it.
 - There is no LoRa radio on the board. As with the CrowPanel, the radio is a separate MeshCore companion.
 
+## Extras on this branch
+
+- **24-hour clock** outside the North American time zones.
+- **Wake the screen over the network**: a request to `http://<panel address>/wake` lights the screen like a touch.
+  It can be called from a home automation system when a motion sensor triggers. Anyone on the same network can
+  call it. It changes nothing else.
+
+  Home Assistant example:
+
+      rest_command:
+        meshtop_wake:
+          url: "http://<panel address>/wake"
+          method: POST
+
 ## Build
 
     pio run -e waveshare7
